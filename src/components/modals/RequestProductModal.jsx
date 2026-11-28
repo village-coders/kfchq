@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { X, PackagePlus, Snowflake, Thermometer, Box, Loader2 } from 'lucide-react';
 import { useHq } from '../../context/HqContext';
+import { useToast } from '../../context/ToastContext';
+import { uploadFileToS3 } from '../../services/apiClient';
 
 const CATEGORIES = [
   { value: 'Frozen', label: 'Frozen', desc: 'Freezer storage & frozen poultry/sides', icon: Snowflake },
@@ -10,6 +12,7 @@ const CATEGORIES = [
 
 export default function RequestProductModal() {
   const { showProductModal, setShowProductModal, submitProductRequest, isSubmitting } = useHq();
+  const toast = useToast();
   const [productCode, setProductCode] = useState('');
   const [supplier, setSupplier] = useState('');
   const [code, setCode] = useState('');
@@ -19,16 +22,34 @@ export default function RequestProductModal() {
   const [productCategory, setProductCategory] = useState('Frozen');
   const [notes, setNotes] = useState('');
   const [files, setFiles] = useState(['', '', '', '', '']);
+  const [uploadingIdx, setUploadingIdx] = useState(null);
 
   if (!showProductModal) return null;
 
-  const handleFileChange = (index, e) => {
+  const handleFileChange = async (index, e) => {
     const file = e.target.files?.[0];
-    setFiles((prev) => {
-      const next = [...prev];
-      next[index] = file ? file.name : '';
-      return next;
-    });
+    if (!file) {
+      setFiles((prev) => {
+        const next = [...prev];
+        next[index] = '';
+        return next;
+      });
+      return;
+    }
+    setUploadingIdx(index);
+    try {
+      const uploaded = await uploadFileToS3(file, 'hq-products');
+      setFiles((prev) => {
+        const next = [...prev];
+        next[index] = uploaded.url || uploaded.name;
+        return next;
+      });
+      toast.success(`Uploaded "${uploaded.name}" to AWS S3.`, 'File Uploaded');
+    } catch (err) {
+      toast.error(err.message || 'Failed to upload file to AWS S3.', 'Upload Error');
+    } finally {
+      setUploadingIdx(null);
+    }
   };
 
   const handleSubmit = async (e) => {

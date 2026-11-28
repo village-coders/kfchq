@@ -51,14 +51,14 @@ export function HqAuthProvider({ children }) {
     };
   }, []);
 
-  const login = async ({ username, password }) => {
+  const login = async ({ username, password, recaptchaToken = '' }) => {
     if (!username?.trim() || !password) {
       return { success: false, message: 'Username and password are required.' };
     }
     try {
       const res = await apiRequest('/kfc-users/login', {
         method: 'POST',
-        body: JSON.stringify({ username: username.trim(), password })
+        body: JSON.stringify({ username: username.trim(), password, recaptchaToken })
       });
       if (res?.success && res?.data?.token && res?.data?.portal === 'KFC_HQ') {
         localStorage.setItem(HQ_SESSION_KEY, JSON.stringify(res.data));
