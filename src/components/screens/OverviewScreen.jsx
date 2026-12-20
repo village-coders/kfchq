@@ -237,8 +237,12 @@ export default function OverviewScreen() {
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#c8102e]">
                     {r.requestType || 'Request'}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                    {r.status === 'Approved' ? (
+                  <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    r.status === 'Approved' || r.status === 'Accepted'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {r.status === 'Approved' || r.status === 'Accepted' ? (
                       <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                     ) : (
                       <Clock className="w-3 h-3" />
