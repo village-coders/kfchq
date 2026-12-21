@@ -13,6 +13,7 @@ import {
   ClipboardCheck
 } from 'lucide-react';
 import { useHqAuth } from '../../context/HqAuthContext';
+import TurnstileBox from '../common/TurnstileBox';
 
 export default function HqLoginScreen() {
   const { login } = useHqAuth();
@@ -22,15 +23,22 @@ export default function HqLoginScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [showHelp, setShowHelp] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the human verification before logging in.');
+      return;
+    }
     setIsSubmitting(true);
-    const res = await login({ username, password });
+    const res = await login({ username, password, turnstileToken });
     setIsSubmitting(false);
     if (!res.success) {
       setError(res.message || 'Invalid credentials.');
+      setTurnstileReset((k) => k + 1);
     }
   };
 
@@ -225,6 +233,8 @@ export default function HqLoginScreen() {
                     KFC Headquarters accounts are managed exclusively by <strong>HFA Admin</strong>. Please contact your HFA Operations Administrator to reset your password or provision access.
                   </div>
                 )}
+
+                <TurnstileBox onChange={setTurnstileToken} resetKey={turnstileReset} />
 
                 <button
                   type="submit"
