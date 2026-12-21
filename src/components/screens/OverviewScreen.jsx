@@ -939,34 +939,43 @@ export default function OverviewScreen() {
                 No requests submitted yet.
               </div>
             ) : (
-              requests.slice(0, 6).map((r, idx) => (
-                <button
-                  key={r._id || r.id || idx}
-                  type="button"
-                  onClick={() => setActiveScreen('PRODUCT_REQUESTS')}
-                  className="w-full text-left px-4 sm:px-5 py-3 hover:bg-rose-50/30 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#c8102e]">
-                        {r.requestType || 'Request'}
-                      </span>
-                      <span className="text-[10px] text-slate-400">{r.date || ''}</span>
+              requests.slice(0, 6).map((r, idx) => {
+                const isAcc = r.status === 'Approved' || r.status === 'Accepted';
+                return (
+                  <button
+                    key={r._id || r.id || idx}
+                    type="button"
+                    onClick={() => setActiveScreen('PRODUCT_REQUESTS')}
+                    className="w-full text-left px-4 sm:px-5 py-3 hover:bg-rose-50/30 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#c8102e]">
+                          {r.requestType || 'Request'}
+                        </span>
+                        <span className="text-[10px] text-slate-400">{r.date || ''}</span>
+                      </div>
+                      <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate mt-0.5">
+                        {r.productName || r.franchisee || r.storeName}
+                      </div>
                     </div>
-                    <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate mt-0.5">
-                      {r.productName || r.franchisee || r.storeName}
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 shrink-0">
-                    {r.status === 'Approved' ? (
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    ) : (
-                      <Clock className="w-3 h-3" />
-                    )}
-                    {r.status || 'Pending'}
-                  </span>
-                </button>
-              ))
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
+                        isAcc
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200/70'
+                          : 'bg-amber-50 text-amber-800 border-amber-200/70'
+                      }`}
+                    >
+                      {isAcc ? (
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      ) : (
+                        <Clock className="w-3 h-3" />
+                      )}
+                      {r.status || 'Pending'}
+                    </span>
+                  </button>
+                );
+              })
             )}
           </div>
 

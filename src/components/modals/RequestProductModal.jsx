@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
-import { X, PackagePlus, Snowflake, Thermometer, Box, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  X, PackagePlus, Snowflake, Thermometer, Box, Loader2,
+  Building2, MapPin, User, Mail, Search, Check
+} from 'lucide-react';
 import { useHq } from '../../context/HqContext';
+import { useHqAuth } from '../../context/HqAuthContext';
 import { useToast } from '../../context/ToastContext';
 import { uploadFileToS3 } from '../../services/apiClient';
 
@@ -10,9 +14,36 @@ const CATEGORIES = [
   { value: 'Ambient', label: 'Ambient', desc: 'Dry store, sauces, spices & drinks', icon: Box }
 ];
 
+const formatAddr = (address, postcode) => {
+  const a = String(address || '').trim();
+  const p = String(postcode || '').trim();
+  if (!a && !p) return '';
+  if (!a) return p;
+  if (!p || a.toLowerCase().includes(p.toLowerCase())) return a;
+  return `${a}, ${p}`;
+};
+
+const isGenericContact = (v) => {
+  const s = String(v || '').trim().toLowerCase();
+  return !s || s === 'operations lead' || s === 'n/a';
+};
+
 export default function RequestProductModal() {
-  const { showProductModal, setShowProductModal, submitProductRequest, isSubmitting } = useHq();
+  const { franchisees = [], stores = [], showProductModal, setShowProductModal, submitProductRequest, isSubmitting } = useHq();
+  const { hqUser } = useHqAuth();
   const toast = useToast();
+
+  // Franchise & Contact fields (auto-filled when selecting a registered franchise)
+  const [franchisee, setFranchisee] = useState('');
+  const [franchiseQuery, setFranchiseQuery] = useState('');
+  const [showFranchiseDropdown, setShowFranchiseDropdown] = useState(false);
+  const [contactPerson, setContactPerson] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [companyAddress, setCompanyAddress] = useState('');
+  const [manufacturingAddress, setManufacturingAddress] = useState('');
+
+  // Product fields
   const [productCode, setProductCode] = useState('');
   const [supplier, setSupplier] = useState('');
   const [code, setCode] = useState('');
@@ -24,7 +55,94 @@ export default function RequestProductModal() {
   const [files, setFiles] = useState(['', '', '', '', '']);
   const [uploadingIdx, setUploadingIdx] = useState(null);
 
+  const dropdownRef = useRef(null);
+
+  const franchiseDirectory = useMemo(() => {
+    const map = new Map();
+    const upsert = (rawName, data = {}) => {
+      const name = String(rawName || '').trim();
+      if (!name) return;
+      const key = name.toLowerCase().replace(/\s+/g, ' ');
+      const existing = map.get(key);
+      const addr = formatAddr(data.address, data.postcode);
+      const phone = String(data.phone || '').replace(/\s+/g, '').length >= 5 ? String(data.phone).trim() : '';
+      const contact = !isGenericContact(data.contactPerson) ? String(data.contactPerson).trim() : '';
+      if (!existing) {
+        map.set(key, {
+          key,
+          name,
+          address: addr,
+          contactPerson: contact,
+          email: String(data.email || '').trim(),
+          phone,
+          storesCount: Number(data.storesCount || 0)
+        });
+      } else {
+        if (!existing.address && addr) existing.address = addr;
+        if (!existing.contactPerson && contact) existing.contactPerson = contact;
+        if (!existing.email && data.email) existing.email = String(data.email).trim();
+        if (!existing.phone && phone) existing.phone = phone;
+        existing.storesCount = Math.max(existing.storesCount, Number(data.storesCount || 0));
+      }
+    };
+
+    franchisees.forEach(f => upsert(f.name || f.franchisee, f));
+    stores.forEach(s => {
+      const fname = String(s.franchisee || '').trim();
+      if (!fname) return;
+      const key = fname.toLowerCase().replace(/\s+/g, ' ');
+      const cur = map.get(key);
+      if (!cur) {
+        upsert(fname, { address: s.address, postcode: s.postcode, contactPerson: s.contactPerson, phone: s.contactPhone, storesCount: 1 });
+      } else {
+        cur.storesCount += 1;
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [franchisees, stores]);
+
+  const filteredFranchises = useMemo(() => {
+    const q = franchiseQuery.trim().toLowerCase();
+    if (!q) return franchiseDirectory;
+    return franchiseDirectory.filter(f =>
+      f.name.toLowerCase().includes(q) ||
+      f.address.toLowerCase().includes(q) ||
+      f.contactPerson.toLowerCase().includes(q)
+    );
+  }, [franchiseDirectory, franchiseQuery]);
+
+  // Pre-fill HQ requester contact when modal opens
+  useEffect(() => {
+    if (showProductModal) {
+      setContactPerson(prev => prev || hqUser?.fullName || '');
+      setContactEmail(prev => prev || hqUser?.email || '');
+      setContactPhone(prev => prev || hqUser?.phone || '');
+    }
+  }, [showProductModal, hqUser]);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setShowFranchiseDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
   if (!showProductModal) return null;
+
+  const handleSelectFranchise = (fran) => {
+    setFranchisee(fran.name);
+    setFranchiseQuery(fran.name);
+    setCompanyAddress(fran.address || '');
+    setContactPerson(fran.contactPerson || hqUser?.fullName || '');
+    if (fran.email) setContactEmail(fran.email);
+    else if (!contactEmail && hqUser?.email) setContactEmail(hqUser.email);
+    if (fran.phone) setContactPhone(fran.phone);
+    setShowFranchiseDropdown(false);
+  };
 
   const handleFileChange = async (index, e) => {
     const file = e.target.files?.[0];
@@ -54,8 +172,15 @@ export default function RequestProductModal() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!productName.trim() || !productCategory || !supplier.trim()) return;
+    const resolvedFranchise = (franchisee || franchiseQuery).trim();
+    if (!resolvedFranchise || !productName.trim() || !productCategory || !supplier.trim()) return;
     const ok = await submitProductRequest({
+      franchisee: resolvedFranchise,
+      contactPerson: contactPerson.trim(),
+      contactEmail: contactEmail.trim(),
+      contactPhone: contactPhone.trim(),
+      companyAddress: companyAddress.trim(),
+      manufacturingAddress: manufacturingAddress.trim(),
       productCode,
       supplier,
       code,
@@ -67,6 +192,13 @@ export default function RequestProductModal() {
       files: files.filter(Boolean)
     });
     if (ok) {
+      setFranchisee('');
+      setFranchiseQuery('');
+      setCompanyAddress('');
+      setManufacturingAddress('');
+      setContactPerson(hqUser?.fullName || '');
+      setContactEmail(hqUser?.email || '');
+      setContactPhone(hqUser?.phone || '');
       setProductCode('');
       setSupplier('');
       setCode('');
@@ -90,7 +222,7 @@ export default function RequestProductModal() {
             </div>
             <div>
               <h3 className="text-base font-bold">New Product</h3>
-              <p className="text-[11px] text-stone-400">Enter Details — Submit for HFA Approval</p>
+              <p className="text-[11px] text-stone-400">Select Requesting Franchise &amp; Product Details for HFA Approval</p>
             </div>
           </div>
           <button
@@ -103,6 +235,160 @@ export default function RequestProductModal() {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+          {/* Requesting Franchise / Company Section */}
+          <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-stone-600 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-[#c8102e]" />
+                <span>Requesting Franchise / Company</span>
+                <span className="text-[#c8102e]">*</span>
+              </label>
+              <span className="text-[10px] font-semibold text-stone-400">
+                Auto-fills address &amp; contact for HFA Logsheet
+              </span>
+            </div>
+
+            <div className="relative" ref={dropdownRef}>
+              <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-3 pointer-events-none" />
+              <input
+                type="text"
+                required
+                value={franchiseQuery}
+                onFocus={() => setShowFranchiseDropdown(true)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFranchiseQuery(val);
+                  setFranchisee(val);
+                  setShowFranchiseDropdown(true);
+                }}
+                placeholder="Search franchise group (e.g. Adil Group, Demipower Ltd) or enter company name..."
+                className="w-full h-10 pl-10 pr-8 text-sm rounded-xl border border-stone-300 bg-white focus:border-[#c8102e] outline-none font-medium"
+              />
+              {franchiseQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFranchiseQuery('');
+                    setFranchisee('');
+                    setShowFranchiseDropdown(true);
+                  }}
+                  className="absolute right-2.5 top-2.5 p-0.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+
+              {showFranchiseDropdown && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white border border-stone-200 rounded-2xl shadow-xl max-h-56 overflow-y-auto divide-y divide-stone-100">
+                  {filteredFranchises.length > 0 ? (
+                    filteredFranchises.map((fran) => {
+                      const isSelected = franchisee.toLowerCase() === fran.name.toLowerCase();
+                      return (
+                        <button
+                          key={fran.key}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleSelectFranchise(fran);
+                          }}
+                          className={`w-full text-left px-3.5 py-2.5 hover:bg-rose-50/70 transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                            isSelected ? 'bg-rose-50' : ''
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-stone-900 truncate">{fran.name}</div>
+                            <div className="text-[11px] text-stone-500 truncate">
+                              {fran.address || 'No HQ address on file'}
+                              {fran.contactPerson ? ` • ${fran.contactPerson}` : ''}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {fran.storesCount > 0 && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">
+                                {fran.storesCount} {fran.storesCount === 1 ? 'store' : 'stores'}
+                              </span>
+                            )}
+                            {isSelected && <Check className="w-3.5 h-3.5 text-[#c8102e]" />}
+                          </div>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="px-3.5 py-3 text-xs text-stone-500">
+                      No matching registered franchise — "{franchiseQuery}" will be submitted as custom franchise/company.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                  Contact Person <span className="text-[#c8102e]">*</span>
+                </label>
+                <div className="relative">
+                  <User className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    value={contactPerson}
+                    onChange={(e) => setContactPerson(e.target.value)}
+                    placeholder="Operations / QA contact name"
+                    className="w-full h-9 pl-8 pr-3 text-xs rounded-xl border border-stone-200 bg-white focus:border-[#c8102e] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                  Contact Email <span className="text-[#c8102e]">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    placeholder="contact@franchise.co.uk"
+                    className="w-full h-9 pl-8 pr-3 text-xs rounded-xl border border-stone-200 bg-white focus:border-[#c8102e] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                  Company / Franchise Address <span className="text-[#c8102e]">*</span>
+                </label>
+                <div className="relative">
+                  <MapPin className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    value={companyAddress}
+                    onChange={(e) => setCompanyAddress(e.target.value)}
+                    placeholder="Registered head office address & postcode"
+                    className="w-full h-9 pl-8 pr-3 text-xs rounded-xl border border-stone-200 bg-white focus:border-[#c8102e] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                  Manufacturing Address <span className="text-stone-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={manufacturingAddress}
+                  onChange={(e) => setManufacturingAddress(e.target.value)}
+                  placeholder="Production facility address if different from company address"
+                  className="w-full h-9 px-3 text-xs rounded-xl border border-stone-200 bg-white focus:border-[#c8102e] outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Category Picker */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">

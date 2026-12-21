@@ -34,13 +34,23 @@ export default function RequestsScreen({ initialFilter = 'ALL' }) {
     return true;
   });
 
-  const getStatusBadge = (status) => {
-    const s = String(status || 'Pending').toLowerCase();
-    if (s === 'approved') {
+  const getStatusBadge = (reqItem) => {
+    const s = String(reqItem?.status || 'Pending').toLowerCase();
+    const logRef = reqItem?.hfaLogsheetRef;
+    const logStatus = String(reqItem?.hfaLogsheetStatus || '').toLowerCase();
+    if (logStatus === 'completed' || logStatus === 'approved') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
           <CheckCircle2 className="w-3 h-3" />
-          Approved
+          Approved{logRef ? ` • ${logRef}` : ''}
+        </span>
+      );
+    }
+    if (s === 'approved' || s === 'accepted') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+          <CheckCircle2 className="w-3 h-3" />
+          {logRef ? `Accepted • Logsheet ${logRef}` : 'Accepted'}
         </span>
       );
     }
@@ -49,6 +59,14 @@ export default function RequestsScreen({ initialFilter = 'ALL' }) {
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
           <XCircle className="w-3 h-3" />
           Rejected
+        </span>
+      );
+    }
+    if (logRef) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800">
+          <Clock className="w-3 h-3" />
+          HFA Logsheet {logRef}
         </span>
       );
     }
@@ -154,6 +172,11 @@ export default function RequestsScreen({ initialFilter = 'ALL' }) {
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-50 text-[#c8102e] border border-rose-200/70">
                       {req.requestType || 'Store Request'}
                     </span>
+                    {req.franchisee && (
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70">
+                        {req.franchisee}
+                      </span>
+                    )}
                     {req.productCategory && (
                       <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700">
                         Category: {req.productCategory}
@@ -169,7 +192,7 @@ export default function RequestsScreen({ initialFilter = 'ALL' }) {
                     {req.notes ? ` — ${req.notes}` : ''}
                   </div>
                 </div>
-                <div className="shrink-0">{getStatusBadge(req.status)}</div>
+                <div className="shrink-0">{getStatusBadge(req)}</div>
               </div>
             ))}
           </div>

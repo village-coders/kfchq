@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiRequest } from '../services/apiClient';
 import { useToast } from './ToastContext';
+import { useHqAuth } from './HqAuthContext';
 
 const HqContext = createContext(null);
 
@@ -36,6 +37,7 @@ function hqScreenFromPath(pathname) {
 
 export function HqProvider({ children }) {
   const toast = useToast();
+  const { hqUser } = useHqAuth();
   const [activeScreen, setActiveScreenState] = useState(() => {
     const fromUrl = typeof window !== 'undefined' ? hqScreenFromPath(window.location.pathname) : null;
     return fromUrl || 'DASHBOARD';
@@ -109,6 +111,12 @@ export function HqProvider({ children }) {
   }, [refreshAll]);
 
   const submitProductRequest = async ({
+    franchisee,
+    contactPerson = '',
+    contactEmail = '',
+    contactPhone = '',
+    companyAddress = '',
+    manufacturingAddress = '',
     productName,
     productCategory,
     supplier,
@@ -121,24 +129,41 @@ export function HqProvider({ children }) {
   }) => {
     setIsSubmitting(true);
     try {
+      const resolvedFranchisee = (franchisee || supplier || 'KFC Headquarters').trim();
+      const resolvedNotes = [
+        manufacturer ? `Manufacturer: ${manufacturer.trim()}` : '',
+        siteEcCode ? `Site EC Code: ${siteEcCode.trim()}` : '',
+        files.length ? `Files: ${files.join(', ')}` : '',
+        String(notes || '').trim()
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
       const payload = {
         requestType: 'New Product Request',
+        categoryTab: 'products',
         productName: productName.trim(),
         productCategory,
         supplier: supplier.trim(),
         productCode: (productCode || code || '').trim(),
+        code: (code || '').trim(),
+        manufacturer: (manufacturer || '').trim(),
+        siteEcCode: (siteEcCode || '').trim(),
         branchCode: (productCode || code || 'HQ-PROD').trim(),
         storeName: `${productName.trim()} (${productCategory})`,
-        franchisee: supplier.trim() || 'KFC Headquarters',
-        notes: [
-          manufacturer ? `Manufacturer: ${manufacturer.trim()}` : '',
-          siteEcCode ? `Site EC Code: ${siteEcCode.trim()}` : '',
-          files.length ? `Files: ${files.join(', ')}` : '',
-          notes.trim()
-        ]
-          .filter(Boolean)
-          .join(' | '),
+        franchisee: resolvedFranchisee,
+        contactPerson: (contactPerson || hqUser?.fullName || '').trim(),
+        contactEmail: (contactEmail || hqUser?.email || '').trim(),
+        contactPhone: (contactPhone || hqUser?.phone || '').trim(),
+        address: companyAddress.trim(),
+        companyAddress: companyAddress.trim(),
+        manufacturingAddress: manufacturingAddress.trim(),
+        files: files.filter(Boolean),
+        notes: resolvedNotes,
         source: 'KFC Headquarters',
+        requestedByUsername: hqUser?.username || '',
+        requestedByName: hqUser?.fullName || '',
+        requestedByEmail: hqUser?.email || '',
         status: 'Submitted',
         date: formatToday()
       };
@@ -150,7 +175,7 @@ export function HqProvider({ children }) {
       setRequests((prev) => [created, ...prev]);
       setShowProductModal(false);
       toast.success(
-        `Product request for "${productName}" (${productCategory}) submitted.`,
+        `Product request for "${productName}" (${productCategory}) under "${resolvedFranchisee}" submitted.`,
         'New Product Submitted'
       );
       return true;
