@@ -13,7 +13,7 @@ import {
   ClipboardCheck
 } from 'lucide-react';
 import { useHqAuth } from '../../context/HqAuthContext';
-import RecaptchaBox from '../common/RecaptchaBox';
+import TurnstileBox from '../common/TurnstileBox';
 
 export default function HqLoginScreen() {
   const { login } = useHqAuth();
@@ -23,22 +23,22 @@ export default function HqLoginScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [showHelp, setShowHelp] = useState(false);
-  const [recaptchaToken, setRecaptchaToken] = useState('');
-  const [recaptchaReset, setRecaptchaReset] = useState(0);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (import.meta.env.VITE_RECAPTCHA_SITE_KEY && !recaptchaToken) {
-      setError('Please verify "I\'m not a robot" before logging in.');
+    if (import.meta.env.VITE_TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the human verification before logging in.');
       return;
     }
     setIsSubmitting(true);
-    const res = await login({ username, password, recaptchaToken });
+    const res = await login({ username, password, turnstileToken });
     setIsSubmitting(false);
     if (!res.success) {
       setError(res.message || 'Invalid credentials.');
-      setRecaptchaReset((k) => k + 1);
+      setTurnstileReset((k) => k + 1);
     }
   };
 
@@ -234,7 +234,7 @@ export default function HqLoginScreen() {
                   </div>
                 )}
 
-                <RecaptchaBox onChange={setRecaptchaToken} resetKey={recaptchaReset} />
+                <TurnstileBox onChange={setTurnstileToken} resetKey={turnstileReset} />
 
                 <button
                   type="submit"
