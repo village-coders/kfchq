@@ -13,6 +13,7 @@ import {
   ClipboardCheck
 } from 'lucide-react';
 import { useHqAuth } from '../../context/HqAuthContext';
+import RecaptchaBox from '../common/RecaptchaBox';
 
 export default function HqLoginScreen() {
   const { login } = useHqAuth();
@@ -22,15 +23,22 @@ export default function HqLoginScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [showHelp, setShowHelp] = useState(false);
+  const [recaptchaToken, setRecaptchaToken] = useState('');
+  const [recaptchaReset, setRecaptchaReset] = useState(0);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (import.meta.env.VITE_RECAPTCHA_SITE_KEY && !recaptchaToken) {
+      setError('Please verify "I\'m not a robot" before logging in.');
+      return;
+    }
     setIsSubmitting(true);
-    const res = await login({ username, password });
+    const res = await login({ username, password, recaptchaToken });
     setIsSubmitting(false);
     if (!res.success) {
       setError(res.message || 'Invalid credentials.');
+      setRecaptchaReset((k) => k + 1);
     }
   };
 
@@ -225,6 +233,8 @@ export default function HqLoginScreen() {
                     KFC Headquarters accounts are managed exclusively by <strong>HFA Admin</strong>. Please contact your HFA Operations Administrator to reset your password or provision access.
                   </div>
                 )}
+
+                <RecaptchaBox onChange={setRecaptchaToken} resetKey={recaptchaReset} />
 
                 <button
                   type="submit"
