@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useHq } from '../../context/HqContext';
 import { useHqAuth } from '../../context/HqAuthContext';
+import StoreEstateMap from '../common/StoreEstateMap';
 
 export default function OverviewScreen() {
   const {
@@ -351,10 +352,18 @@ export default function OverviewScreen() {
         </button>
       </div>
 
-      {/* Analytics Bento Row: Audit Compliance Breakdown + Certification & Request Pipeline */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Audit Compliance Distribution (7 cols) */}
-        <div className="lg:col-span-7 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-6">
+      {/* Primary Bento Row: UK Store Estate Map (7 cols) + Audit Compliance Distribution (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* UK KFC Store Estate Map (7 cols) */}
+        <div className="lg:col-span-7">
+          <StoreEstateMap
+            stores={stores}
+            onOpenStores={() => setActiveScreen('STORE_LIST')}
+          />
+        </div>
+
+        {/* Audit Compliance Distribution (5 cols — moved beside the Map) */}
+        <div className="lg:col-span-5 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -364,7 +373,7 @@ export default function OverviewScreen() {
                 </h3>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Live breakdown of HFA field inspection outcomes across the KFC estate
+                Live breakdown of HFA field inspection outcomes
               </p>
             </div>
             <button
@@ -372,15 +381,16 @@ export default function OverviewScreen() {
               onClick={() => setActiveScreen('AUDIT_LIST')}
               className="text-xs font-bold text-[#c8102e] hover:text-[#a60d26] inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
-              <span>Inspect Audits</span>
+              <span>Inspect</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+          {/* Donut + 2x2 Outcome Metric Tiles */}
+          <div className="flex flex-col gap-5 items-center">
             {/* Multi-Stop Gradient SVG Donut */}
-            <div className="sm:col-span-5 flex items-center justify-center">
-              <div className="relative w-40 h-40">
+            <div className="flex items-center justify-center">
+              <div className="relative w-36 h-36">
                 <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90 drop-shadow-sm">
                   <defs>
                     <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -434,20 +444,20 @@ export default function OverviewScreen() {
             </div>
 
             {/* Gradient-Tinted Outcome Metric Tiles */}
-            <div className="sm:col-span-7 grid grid-cols-2 gap-3">
+            <div className="w-full grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setActiveScreen('PASSED_AUDITS')}
-                className="text-left p-3.5 rounded-xl bg-gradient-to-br from-emerald-50/90 to-teal-50/50 hover:from-emerald-100/80 hover:to-teal-100/60 border border-emerald-200/80 transition-all cursor-pointer"
+                className="text-left p-3 rounded-xl bg-gradient-to-br from-emerald-50/90 to-teal-50/50 hover:from-emerald-100/80 hover:to-teal-100/60 border border-emerald-200/80 transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500" />
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500" />
                   <span className="text-[11px] font-bold text-emerald-900">Passed</span>
                 </div>
-                <div className="text-xl font-extrabold text-emerald-950 tabular-nums mt-1.5">
+                <div className="text-lg font-extrabold text-emerald-950 tabular-nums mt-1">
                   {stats.passedAudits}
                 </div>
-                <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                <div className="text-[10.5px] text-emerald-700 font-medium">
                   Compliant stores
                 </div>
               </button>
@@ -455,16 +465,16 @@ export default function OverviewScreen() {
               <button
                 type="button"
                 onClick={() => setActiveScreen('FAILED_AUDITS')}
-                className="text-left p-3.5 rounded-xl bg-gradient-to-br from-amber-50/90 to-orange-50/50 hover:from-amber-100/80 hover:to-orange-100/60 border border-amber-200/80 transition-all cursor-pointer"
+                className="text-left p-3 rounded-xl bg-gradient-to-br from-amber-50/90 to-orange-50/50 hover:from-amber-100/80 hover:to-orange-100/60 border border-amber-200/80 transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500" />
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500" />
                   <span className="text-[11px] font-bold text-amber-900">Other Fail</span>
                 </div>
-                <div className="text-xl font-extrabold text-amber-950 tabular-nums mt-1.5">
+                <div className="text-lg font-extrabold text-amber-950 tabular-nums mt-1">
                   {stats.otherFailed}
                 </div>
-                <div className="text-[11px] text-amber-700 font-medium mt-0.5">
+                <div className="text-[10.5px] text-amber-700 font-medium">
                   Corrective action
                 </div>
               </button>
@@ -472,16 +482,16 @@ export default function OverviewScreen() {
               <button
                 type="button"
                 onClick={() => setActiveScreen('FAILED_AUDITS')}
-                className="text-left p-3.5 rounded-xl bg-gradient-to-br from-rose-50/90 to-pink-50/50 hover:from-rose-100/80 hover:to-pink-100/60 border border-rose-200/80 transition-all cursor-pointer"
+                className="text-left p-3 rounded-xl bg-gradient-to-br from-rose-50/90 to-pink-50/50 hover:from-rose-100/80 hover:to-pink-100/60 border border-rose-200/80 transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-[#c8102e] to-rose-500" />
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-gradient-to-r from-[#c8102e] to-rose-500" />
                   <span className="text-[11px] font-bold text-rose-900">L3 Critical</span>
                 </div>
-                <div className="text-xl font-extrabold text-rose-950 tabular-nums mt-1.5">
+                <div className="text-lg font-extrabold text-rose-950 tabular-nums mt-1">
                   {stats.l3Failed}
                 </div>
-                <div className="text-[11px] text-[#c8102e] font-medium mt-0.5">
+                <div className="text-[10.5px] text-[#c8102e] font-medium">
                   Immediate review
                 </div>
               </button>
@@ -489,16 +499,16 @@ export default function OverviewScreen() {
               <button
                 type="button"
                 onClick={() => setActiveScreen('AUDIT_LIST')}
-                className="text-left p-3.5 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100/70 hover:from-slate-100 hover:to-slate-200/60 border border-slate-200/80 transition-all cursor-pointer"
+                className="text-left p-3 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100/70 hover:from-slate-100 hover:to-slate-200/60 border border-slate-200/80 transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-slate-400" />
                   <span className="text-[11px] font-bold text-slate-700">In Progress</span>
                 </div>
-                <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-1.5">
+                <div className="text-lg font-extrabold text-slate-900 tabular-nums mt-1">
                   {stats.pendingAudits}
                 </div>
-                <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                <div className="text-[10.5px] text-slate-500 font-medium">
                   Awaiting sign-off
                 </div>
               </button>
@@ -506,12 +516,12 @@ export default function OverviewScreen() {
           </div>
 
           {/* Product Category Composition Bar */}
-          <div className="pt-4 border-t border-slate-100">
+          <div className="pt-3.5 border-t border-slate-100">
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="font-bold text-slate-800">Approved Product Portfolio</span>
               <span className="text-slate-500 font-semibold tabular-nums">{products.length} total SKUs</span>
             </div>
-            <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex shadow-inner">
+            <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex shadow-inner">
               <div
                 className="bg-gradient-to-r from-sky-400 to-blue-600 h-full"
                 style={{
@@ -531,27 +541,28 @@ export default function OverviewScreen() {
                 }}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-2.5 text-[11px] font-semibold text-slate-600 tabular-nums">
-              <span className="inline-flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-[11px] font-semibold text-slate-600 tabular-nums">
+              <span className="inline-flex items-center gap-1">
                 <Snowflake className="w-3.5 h-3.5 text-sky-600" />
                 Frozen: <strong className="text-slate-900">{stats.prodCats.Frozen}</strong>
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1">
                 <Thermometer className="w-3.5 h-3.5 text-teal-600" />
                 Chilled: <strong className="text-slate-900">{stats.prodCats.Chilled}</strong>
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1">
                 <Box className="w-3.5 h-3.5 text-amber-600" />
                 Ambient: <strong className="text-slate-900">{stats.prodCats.Ambient}</strong>
               </span>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Right Column: Certification Coverage + Submission Pipeline (5 cols) */}
-        <div className="lg:col-span-5 flex flex-col gap-5">
-          {/* Rich Gradient Certification Card */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#0e1320] via-[#1c1328] to-[#0d2e26] text-white p-5 sm:p-6 shadow-lg shadow-slate-950/15 relative overflow-hidden">
+      {/* Secondary Executive Row: Halal Certification Status (6 cols) + HFA Request Pipeline (6 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Rich Gradient Certification Card (6 cols) */}
+        <div className="lg:col-span-6 rounded-2xl bg-gradient-to-br from-[#0e1320] via-[#1c1328] to-[#0d2e26] text-white p-5 sm:p-6 shadow-lg shadow-slate-950/15 relative overflow-hidden flex flex-col justify-between">
             <div className="pointer-events-none absolute -right-10 -top-10 w-44 h-44 rounded-full bg-emerald-400/20 blur-2xl" />
             <div className="pointer-events-none absolute -left-8 -bottom-12 w-36 h-36 rounded-full bg-[#c8102e]/25 blur-2xl" />
 
@@ -605,8 +616,8 @@ export default function OverviewScreen() {
             </div>
           </div>
 
-          {/* Request Pipeline Card */}
-          <div className="flex-1 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+          {/* Request Pipeline Card (6 cols) */}
+          <div className="lg:col-span-6 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between mb-3.5">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">HFA Request Pipeline</h3>
@@ -669,7 +680,6 @@ export default function OverviewScreen() {
             </div>
           </div>
         </div>
-      </div>
 
       {/* Bottom Executive Grid: Franchisee Leaderboard Table + Recent Activity Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
